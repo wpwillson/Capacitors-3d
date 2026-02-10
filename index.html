@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Capacitance — 3D Derivation Lab</title>
+
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Bricolage+Grotesque:wght@300;400;600;800&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#04040c;--bg2:#08081a;--bdr:rgba(255,255,255,.055);
+  --txt:#d0d0e4;--dim:#555;--cyan:#4de;--red:#f66;--grn:#5e8;--yel:#fd6;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:'Bricolage Grotesque',sans-serif;font-weight:300;line-height:1.7}
+::selection{background:rgba(68,221,238,.18)}
+
+nav{position:sticky;top:0;z-index:100;background:rgba(4,4,12,.92);backdrop-filter:blur(16px);border-bottom:1px solid var(--bdr);
+  padding:.5rem 1.4rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+nav .lg{font-weight:800;font-size:.85rem;background:linear-gradient(135deg,var(--cyan),#58f);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+nav .lk{display:flex;gap:.35rem;flex-wrap:wrap}
+nav .lk a{font-size:.62rem;color:var(--dim);text-decoration:none;padding:2px 8px;border-radius:12px;border:1px solid transparent;transition:.2s}
+nav .lk a:hover{color:var(--cyan);border-color:rgba(68,221,238,.18)}
+
+.hero{text-align:center;padding:3.5rem 1.5rem 2rem;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(68,221,238,.035),transparent 65%);pointer-events:none}
+.hero h1{font-size:clamp(1.8rem,5vw,3rem);font-weight:800;letter-spacing:-1.5px;position:relative}
+.hero h1 span{color:var(--cyan)}
+.hero p{color:var(--dim);font-size:.88rem;max-width:640px;margin:.5rem auto 0;position:relative}
+
+.wrap{max-width:900px;margin:0 auto;padding:0 1.4rem}
+.sec{padding:2.2rem 0;border-bottom:1px solid var(--bdr)} .sec:last-child{border-bottom:none;padding-bottom:4rem}
+.st{font-size:1.3rem;font-weight:800;letter-spacing:-.4px;margin-bottom:.1rem}
+.st .n{color:var(--cyan);font-family:'JetBrains Mono',monospace;font-size:.68rem;margin-right:.35rem;vertical-align:middle}
+.ss{color:var(--dim);font-size:.78rem;margin-bottom:1rem}
+.pr{font-size:.87rem;color:#99a;margin-bottom:.9rem;line-height:1.75}
+.pr strong{color:var(--txt);font-weight:600}
+
+.sim{background:var(--bg2);border:1px solid var(--bdr);border-radius:12px;overflow:hidden;margin:1rem 0;position:relative}
+.sim canvas{display:block;width:100%!important;height:auto!important;cursor:grab;touch-action:none}
+.sim canvas:active{cursor:grabbing}
+.sim .tg{position:absolute;top:6px;right:8px;font-size:.5rem;padding:2px 6px;border-radius:8px;background:rgba(68,221,238,.08);color:var(--cyan);
+  font-weight:700;letter-spacing:.6px;text-transform:uppercase;pointer-events:none}
+.sim .ht{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);font-size:.5rem;color:rgba(255,255,255,.15);
+  pointer-events:none;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+
+.ct{padding:.55rem 1rem;border-top:1px solid var(--bdr);display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;background:rgba(0,0,0,.1)}
+.ct label{font-size:.68rem;color:var(--dim);display:flex;align-items:center;gap:.35rem}
+.ct input[type=range]{width:120px;accent-color:var(--cyan)}
+.ct .v{font-family:'JetBrains Mono',monospace;font-size:.66rem;color:var(--cyan);min-width:52px}
+.ct button{padding:2px 10px;border:1px solid rgba(68,221,238,.18);background:rgba(68,221,238,.05);color:var(--cyan);
+  border-radius:5px;font-family:inherit;font-size:.65rem;font-weight:600;cursor:pointer;transition:.2s}
+.ct button:hover{background:rgba(68,221,238,.1)}
+
+.eq{background:rgba(68,221,238,.02);border:1px solid rgba(68,221,238,.08);border-radius:10px;padding:.7rem 1rem;margin:.8rem 0;text-align:center}
+.eq .el{font-family:'Caveat',cursive;color:var(--cyan);font-size:.85rem;font-weight:700;margin-bottom:.2rem}
+.eq .em{min-height:30px;display:flex;align-items:center;justify-content:center}
+.eq .em .katex{font-size:1.05rem!important}
+.eq .en{font-size:.65rem;color:var(--dim);margin-top:.2rem}
+
+.steps{counter-reset:s}
+.sc{background:var(--bg2);border:1px solid var(--bdr);border-radius:9px;padding:.85rem 1rem .85rem 2.8rem;margin:.45rem 0;counter-increment:s;position:relative}
+.sc::before{content:counter(s);position:absolute;left:.8rem;top:.85rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:700;color:var(--cyan);
+  background:rgba(68,221,238,.07);width:17px;height:17px;border-radius:4px;display:flex;align-items:center;justify-content:center}
+.sc .t{font-weight:600;font-size:.82rem;color:var(--txt);margin-bottom:.1rem}
+.sc .b{font-size:.78rem;color:#88a;line-height:1.7}
+.sc .e{margin:.35rem 0;text-align:center}
+
+.bx{border-radius:9px;padding:.7rem 1rem;margin:.9rem 0;font-size:.82rem;line-height:1.7}
+.bx .bt{font-family:'Caveat',cursive;font-size:.88rem;font-weight:700;margin-bottom:.1rem}
+.bx.ins{background:rgba(85,238,136,.02);border:1px solid rgba(85,238,136,.07);color:#aba}
+.bx.ins .bt{color:var(--grn)}
+.bx.tip{background:rgba(255,221,102,.015);border:1px solid rgba(255,221,102,.07);color:#bba}
+.bx.tip .bt{color:var(--yel)}
+
+.kpi{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:.6rem 0}
+.kpi .p{border:1px solid var(--bdr);background:rgba(0,0,0,.15);border-radius:10px;padding:.45rem .65rem;min-width:160px}
+.kpi .p .k{font-size:.62rem;color:var(--dim)}
+.kpi .p .x{font-family:'JetBrains Mono',monospace;color:var(--cyan);font-size:.78rem;margin-top:.15rem}
+
+@media(max-width:640px){nav{flex-direction:column;gap:.2rem;padding:.35rem .7rem}nav .lk{justify-content:center}.ct{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+
+<body>
+<nav>
+  <div class="lg">∥ Capacitance — 3D</div>
+  <div class="lk">
+    <a href="#goal">Goal</a>
+    <a href="#field">Field</a>
+    <a href="#potential">Potential</a>
+    <a href="#cap">Capacitance</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <h1>Deriving <span>Capacitance</span></h1>
+  <p>Drag to orbit each 3D scene. Adjust <strong>Q</strong>, <strong>A</strong>, and <strong>d</strong>—watch <strong>E</strong>, <strong>ΔV</strong>, and <strong>C</strong> update live.</p>
+</div>
+
+<div class="wrap">
+
+  <!-- 01 GOAL -->
+  <div class="sec" id="goal">
+    <div class="st"><span class="n">01</span>The Goal</div>
+    <div class="ss">Turn geometry into a circuit parameter</div>
+
+    <div class="eq">
+      <div class="el">Definition</div>
+      <div class="em" id="eqDef"></div>
+      <div class="en">Capacitance measures “how much charge you can store per volt.”</div>
+    </div>
+
+    <div class="steps">
+      <div class="sc">
+        <div class="t">Step A: Convert charge to surface density</div>
+        <div class="b">For (ideal) parallel plates, charge spreads so that <span style="color:var(--cyan);font-weight:600">σ = Q/A</span>.</div>
+        <div class="e" id="eqSigma"></div>
+      </div>
+      <div class="sc">
+        <div class="t">Step B: Use superposition to get a uniform field</div>
+        <div class="b">Between two large, oppositely charged plates, fields add: <span style="color:var(--cyan);font-weight:600">E = σ/ε₀</span>.</div>
+        <div class="e" id="eqE"></div>
+      </div>
+      <div class="sc">
+        <div class="t">Step C: Integrate field to get potential difference</div>
+        <div class="b">Uniform field → <span style="color:var(--cyan);font-weight:600">ΔV = Ed</span>.</div>
+        <div class="e" id="eqV"></div>
+      </div>
+      <div class="sc">
+        <div class="t">Step D: Combine with C = Q/ΔV</div>
+        <div class="b">The result is geometry-only: <span style="color:var(--cyan);font-weight:600">C = ε₀A/d</span>.</div>
+        <div class="e" id="eqC"></div>
+      </div>
+    </div>
+
+    <div class="bx tip">
+      <div class="bt">🎯 Concept checkpoint</div>
+      Capacitance depends on <strong>geometry</strong> and material—not on the current amount of charge you happened to place on the plates.
+    </div>
+  </div>
+
+  <!-- 02 FIELD -->
+  <div class="sec" id="field">
+    <div class="st"><span class="n">02</span>Field Between Plates</div>
+    <div class="ss">Uniform E in the middle (ideal model); fringe suppressed for clarity</div>
+
+    <div class="sim" id="bxField">
+      <div class="tg">3D Interactive</div>
+      <div class="ht">drag to orbit · scroll to zoom</div>
+    </div>
+
+    <div class="ct">
+      <label>Q (µC):
+        <input type="range" id="sQ" min="0.2" max="6" step="0.1" value="2.0">
+        <span class="v" id="vQ">2.0</span>
+      </label>
+      <label>A (cm²):
+        <input type="range" id="sA" min="50" max="900" step="10" value="300">
+        <span class="v" id="vA">300</span>
+      </label>
+      <label>d (mm):
+        <input type="range" id="sd" min="1" max="30" step="1" value="8">
+        <span class="v" id="vd">8</span>
+      </label>
+      <button id="btnReset1">Reset view</button>
+    </div>
+
+    <div class="kpi">
+      <div class="p"><div class="k">σ (C/m²)</div><div class="x" id="kSigma">—</div></div>
+      <div class="p"><div class="k">E (N/C)</div><div class="x" id="kE">—</div></div>
+    </div>
+
+    <div class="eq">
+      <div class="el">Live</div>
+      <div class="em" id="eqLiveE"></div>
+      <div class="en">Ideal parallel plate approximation: E is nearly uniform between plates.</div>
+    </div>
+  </div>
+
+  <!-- 03 POTENTIAL -->
+  <div class="sec" id="potential">
+    <div class="st"><span class="n">03</span>Potential Difference</div>
+    <div class="ss">Move a probe from one plate to the other: ΔV = ∫E·dl → Ed</div>
+
+    <div class="sim" id="bxPot">
+      <div class="tg">3D Interactive</div>
+      <div class="ht">drag to orbit · scroll to zoom</div>
+    </div>
+
+    <div class="ct">
+      <label>Probe position x (0→1):
+        <input type="range" id="sx" min="0" max="1" step="0.01" value="0.2">
+        <span class="v" id="vx">0.20</span>
+      </label>
+      <button id="btnReset2">Reset view</button>
+    </div>
+
+    <div class="kpi">
+      <div class="p"><div class="k">ΔV (V)</div><div class="x" id="kV">—</div></div>
+      <div class="p"><div class="k">Work/charge (J/C)</div><div class="x" id="kW">—</div></div>
+    </div>
+
+    <div class="eq">
+      <div class="el">Live</div>
+      <div class="em" id="eqLiveV"></div>
+      <div class="en">For uniform E: ΔV = Ed. (Sign depends on direction; we display magnitude.)</div>
+    </div>
+  </div>
+
+  <!-- 04 CAPACITANCE -->
+  <div class="sec" id="cap">
+    <div class="st"><span class="n">04</span>Capacitance Emerges</div>
+    <div class="ss">Geometry-only result for ideal parallel plates</div>
+
+    <div class="eq">
+      <div class="el">Final</div>
+      <div class="em" id="eqFinal"></div>
+      <div class="en">Notice Q cancels → C does not depend on how charged it is.</div>
+    </div>
+
+    <div class="kpi">
+      <div class="p"><div class="k">C (pF)</div><div class="x" id="kC">—</div></div>
+      <div class="p"><div class="k">Q (µC)</div><div class="x" id="kQ2">—</div></div>
+      <div class="p"><div class="k">ΔV (V)</div><div class="x" id="kV2">—</div></div>
+    </div>
+
+    <div class="bx ins">
+      <div class="bt">✅ Student takeaway</div>
+      Bigger <strong>A</strong> → more room for charge → smaller σ → smaller E → smaller ΔV for the same Q → <strong>larger C</strong>.<br>
+      Bigger <strong>d</strong> → longer “field path” → larger ΔV for the same Q → <strong>smaller C</strong>.
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================
+   KaTeX helpers
+========================= */
+function rk(id, tex){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.innerHTML="";
+  katex.render(tex, el, {throwOnError:false, displayMode:true});
+}
+function inlineKatex(id, tex){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.innerHTML="";
+  katex.render(tex, el, {throwOnError:false, displayMode:false});
+}
+
+/* =========================
+   Physics model (ideal parallel plates)
+   Inputs:
+     Q in microC, A in cm^2, d in mm
+========================= */
+const EPS0 = 8.854187817e-12;
+
+function model(Q_uC, A_cm2, d_mm){
+  const Q = Q_uC * 1e-6;       // C
+  const A = A_cm2 * 1e-4;      // m^2
+  const d = d_mm * 1e-3;       // m
+  const sigma = Q / A;         // C/m^2
+  const E = sigma / EPS0;      // N/C
+  const V = E * d;             // V (magnitude)
+  const C = Q / V;             // F
+  return {Q,A,d,sigma,E,V,C};
+}
+
+/* =========================
+   THREE.js shared
+========================= */
+const BG = 0x04040c;
+const ACTIVE = new Map(); // id -> scene object (only for initialized)
+const RENDER_LIST = [];   // active renderers
+let RAF = 0;
+
+function startLoop(){
+  if(RAF) return;
+  const tick=()=>{
+    for(const s of RENDER_LIST) s.render();
+    RAF=requestAnimationFrame(tick);
+  };
+  RAF=requestAnimationFrame(tick);
+}
+
+function Scene3D(id, dist=8, elev=.55){
+  const box=document.getElementById(id);
+  const scene=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(40, 2, 0.1, 200);
+  const ren=new THREE.WebGLRenderer({antialias:true});
+  ren.setClearColor(BG);
+  ren.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  const cv=ren.domElement;
+  box.prepend(cv);
+
+  // lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+  const dl=new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(5,8,4); scene.add(dl);
+
+  // orbit controls
+  let th=.35, ph=elev, d=dist, drag=false, px=0, py=0;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag=true;px=e.clientX;py=e.clientY});
+  cv.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    th -= (e.clientX-px)*.006;
+    ph = Math.max(-.6, Math.min(1.2, ph-(e.clientY-py)*.006));
+    px=e.clientX; py=e.clientY;
+  });
+  cv.addEventListener('pointerup',e=>{cv.releasePointerCapture(e.pointerId);drag=false});
+  cv.addEventListener('pointercancel',()=>{drag=false});
+  cv.addEventListener('wheel',e=>{e.preventDefault(); d=Math.max(3,Math.min(16,d+e.deltaY*.005))},{passive:false});
+
+  const state={th,ph,d};
+  function resetView(){ th=.35; ph=elev; d=dist; }
+
+  // responsive canvas
+  function resize(){
+    const w = Math.max(320, box.clientWidth || 880);
+    const h = Math.round(w * 0.5);
+    ren.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const api = {
+    scene, cam, ren, cv, resetView,
+    render(){
+      cam.position.set(
+        d*Math.sin(th)*Math.cos(ph),
+        d*Math.sin(ph),
+        d*Math.cos(th)*Math.cos(ph)
+      );
+      cam.lookAt(0,0,0);
+      ren.render(scene,cam);
+    }
+  };
+  RENDER_LIST.push(api);
+  return api;
+}
+
+// small helpers
+function mkPlate(color=0x1b1b33){
+  const geom=new THREE.BoxGeometry(1, 0.05, 1);
+  const mat=new THREE.MeshStandardMaterial({color, roughness:.6, metalness:.05});
+  return new THREE.Mesh(geom,mat);
+}
+function mkChargeSphere(sign=+1){
+  const col = sign>0 ? 0x55aaff : 0xff5555;
+  const m=new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 18, 14),
+    new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:.55, roughness:.25})
+  );
+  const gl=new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 14, 10),
+    new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.08, depthWrite:false})
+  );
+  m.add(gl);
+  return m;
+}
+function mkFieldLines(n=18){
+  // Return an object with a group and an updater that sets endpoints between plates.
+  const g=new THREE.Group();
+  const lines=[];
+  for(let i=0;i<n;i++){
+    const geom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const mat=new THREE.LineBasicMaterial({color:0x44ddee, transparent:true, opacity:0.55});
+    const ln=new THREE.Line(geom,mat);
+    g.add(ln);
+    lines.push(ln);
+  }
+  function update(plateSize, yTop, yBot){
+    // distribute lines on a grid inside the plate outline
+    const s = plateSize*0.42;
+    const k = Math.ceil(Math.sqrt(lines.length));
+    let idx=0;
+    for(let ix=0; ix<k && idx<lines.length; ix++){
+      for(let iz=0; iz<k && idx<lines.length; iz++){
+        const x = -s + (2*s)*(ix/(k-1||1));
+        const z = -s + (2*s)*(iz/(k-1||1));
+        const a=new THREE.Vector3(x, yTop, z);
+        const b=new THREE.Vector3(x, yBot, z);
+        lines[idx].geometry.setFromPoints([a,b]);
+        idx++;
+      }
+    }
+  }
+  return {group:g, update};
+}
+
+/* =========================
+   UI wiring
+========================= */
+const ui = {
+  sQ: document.getElementById('sQ'),
+  sA: document.getElementById('sA'),
+  sd: document.getElementById('sd'),
+  sx: document.getElementById('sx'),
+
+  vQ: document.getElementById('vQ'),
+  vA: document.getElementById('vA'),
+  vd: document.getElementById('vd'),
+  vx: document.getElementById('vx'),
+
+  kSigma: document.getElementById('kSigma'),
+  kE: document.getElementById('kE'),
+  kV: document.getElementById('kV'),
+  kW: document.getElementById('kW'),
+  kC: document.getElementById('kC'),
+  kQ2: document.getElementById('kQ2'),
+  kV2: document.getElementById('kV2')
+};
+
+function fmtSci(x){
+  if(!isFinite(x)) return '—';
+  const ax=Math.abs(x);
+  if(ax===0) return '0';
+  // engineering-ish thresholds
+  if(ax>=1e4 || ax<1e-2) return x.toExponential(2);
+  return x.toFixed(2);
+}
+function fmtEngF(F){
+  // show in pF / nF / uF if useful (we’ll stick to pF here to keep it AP-friendly)
+  return (F*1e12).toFixed(2);
+}
+
+rk('eqDef', String.raw`C \;\equiv\; \frac{Q}{\Delta V}`);
+rk('eqSigma', String.raw`\sigma = \frac{Q}{A}`);
+rk('eqE', String.raw`E = \frac{\sigma}{\varepsilon_0}`);
+rk('eqV', String.raw`\Delta V = \int \vec{E}\cdot d\vec{\ell} \;=\; Ed`);
+rk('eqC', String.raw`C = \frac{Q}{\Delta V} = \varepsilon_0\frac{A}{d}`);
+rk('eqFinal', String.raw`\boxed{C=\varepsilon_0\frac{A}{d}}\quad(\text{ideal parallel plates})`);
+
+/* =========================
+   Scenes (lazy-init on scroll)
+========================= */
+function initFieldScene(){
+  const s=Scene3D('bxField', 8, 0.55);
+  const group=new THREE.Group(); s.scene.add(group);
+
+  const plateTop=mkPlate(0x131328);
+  const plateBot=mkPlate(0x131328);
+  group.add(plateTop, plateBot);
+
+  // faint guide axis
+  const axis=new THREE.AxesHelper(2.0);
+  axis.material.transparent=true; axis.material.opacity=0.12;
+  group.add(axis);
+
+  const lines=mkFieldLines(25);
+  group.add(lines.group);
+
+  // charges sprinkled on plates
+  const chTop=new THREE.Group();
+  const chBot=new THREE.Group();
+  group.add(chTop, chBot);
+
+  // reset button
+  document.getElementById('btnReset1').onclick=()=>s.resetView();
+
+  function rebuildCharges(plateSize){
+    chTop.clear(); chBot.clear();
+    const N=14;
+    const span=plateSize*0.42;
+    for(let i=0;i<N;i++){
+      const x = (Math.random()*2-1)*span;
+      const z = (Math.random()*2-1)*span;
+      const p = mkChargeSphere(+1); p.position.set(x, 0, z); chTop.add(p);
+      const n = mkChargeSphere(-1); n.position.set(x, 0, z); chBot.add(n);
+    }
+  }
+
+  function updateFromModel(m){
+    // geometry scaling: turn physical A into a visible plate size
+    const side_m = Math.sqrt(m.A);          // meters
+    const scale = 6.0;                      // visual boost
+    const plateSize = Math.max(0.8, Math.min(3.2, side_m*scale));
+
+    const gap_m = m.d;                      // meters
+    const gapVis = Math.max(0.35, Math.min(1.6, gap_m*22)); // visual mapping for d
+
+    plateTop.scale.set(plateSize, 1, plateSize);
+    plateBot.scale.set(plateSize, 1, plateSize);
+    plateTop.position.y = +gapVis/2;
+    plateBot.position.y = -gapVis/2;
+
+    lines.update(plateSize, plateTop.position.y-0.06, plateBot.position.y+0.06);
+
+    // color intensity hints (stronger charge -> brighter glow)
+    const strength = Math.min(1.0, Math.max(0.15, m.Q / (6e-6)));
+    lines.group.children.forEach(ln=>{ ln.material.opacity = 0.25 + 0.5*strength; });
+
+    // charges: rebuild only when plate size changes a lot to avoid flicker
+    if(!updateFromModel._lastPlate || Math.abs(updateFromModel._lastPlate-plateSize)>0.18){
+      rebuildCharges(plateSize);
+      updateFromModel._lastPlate=plateSize;
+    }
+  }
+  return {scene:s, updateFromModel};
+}
+
+function initPotentialScene(){
+  const s=Scene3D('bxPot', 8, 0.55);
+  const group=new THREE.Group(); s.scene.add(group);
+
+  const plateTop=mkPlate(0x131328);
+  const plateBot=mkPlate(0x131328);
+  group.add(plateTop, plateBot);
+
+  const lines=mkFieldLines(18);
+  group.add(lines.group);
+
+  // probe and path
+  const probe=new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 18, 14),
+    new THREE.MeshStandardMaterial({color:0xfdc, emissive:0xfdc, emissiveIntensity:0.35, roughness:.3})
+  );
+  group.add(probe);
+
+  const pathGeom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,0)]);
+  const pathMat=new THREE.LineDashedMaterial({color:0xfddc99, dashSize:0.18, gapSize:0.10, transparent:true, opacity:0.35});
+  const path=new THREE.Line(pathGeom, pathMat);
+  path.computeLineDistances();
+  group.add(path);
+
+  // reset button
+  document.getElementById('btnReset2').onclick=()=>s.resetView();
+
+  function updateFromModel(m, x01){
+    const side_m = Math.sqrt(m.A);
+    const scale = 6.0;
+    const plateSize = Math.max(0.8, Math.min(3.2, side_m*scale));
+    const gapVis = Math.max(0.35, Math.min(1.6, m.d*22));
+
+    plateTop.scale.set(plateSize,1,plateSize);
+    plateBot.scale.set(plateSize,1,plateSize);
+    plateTop.position.y = +gapVis/2;
+    plateBot.position.y = -gapVis/2;
+
+    lines.update(plateSize, plateTop.position.y-0.06, plateBot.position.y+0.06);
+
+    // probe position: x01=0 near bottom plate, x01=1 near top plate
+    const y = plateBot.position.y + (gapVis)*(x01);
+    probe.position.set(0, y, 0);
+
+    // dashed path from bottom to probe
+    path.geometry.setFromPoints([new THREE.Vector3(0, plateBot.position.y+0.08, 0), new THREE.Vector3(0, y, 0)]);
+    path.computeLineDistances();
+  }
+
+  return {scene:s, updateFromModel, probe};
+}
+
+/* Lazy-init: only create WebGL when section is near viewport */
+const builders = [
+  {id:'bxField', build:initFieldScene},
+  {id:'bxPot', build:initPotentialScene},
+];
+const built = new Map(); // id -> instance
+
+const io = new IntersectionObserver((entries)=>{
+  for(const e of entries){
+    if(e.isIntersecting){
+      const id = e.target.id;
+      const b = builders.find(x=>x.id===id);
+      if(b && !built.has(id)){
+        built.set(id, b.build());
+        ACTIVE.set(id, built.get(id));
+        startLoop();
+        refreshAll(); // ensure new scene matches current sliders
+      }
+    }
+  }
+},{root:null, threshold:0.12});
+
+builders.forEach(b=>{
+  const el=document.getElementById(b.id);
+  if(el) io.observe(el);
+});
+
+/* =========================
+   Live updates
+========================= */
+function refreshAll(){
+  // update slider labels
+  ui.vQ.textContent = (+ui.sQ.value).toFixed(1);
+  ui.vA.textContent = (+ui.sA.value).toFixed(0);
+  ui.vd.textContent = (+ui.sd.value).toFixed(0);
+  ui.vx.textContent = (+ui.sx.value).toFixed(2);
+
+  const m = model(+ui.sQ.value, +ui.sA.value, +ui.sd.value);
+
+  // KPIs
+  ui.kSigma.textContent = fmtSci(m.sigma);
+  ui.kE.textContent     = fmtSci(m.E);
+  ui.kV.textContent     = fmtSci(m.V);
+  ui.kW.textContent     = fmtSci(m.V); // J/C same numeric as volts
+  ui.kC.textContent     = fmtEngF(m.C);
+  ui.kQ2.textContent    = (+ui.sQ.value).toFixed(2);
+  ui.kV2.textContent    = fmtSci(m.V);
+
+  // live equations
+  rk('eqLiveE', String.raw`E=\frac{\sigma}{\varepsilon_0}=\frac{Q}{\varepsilon_0 A}\;\Rightarrow\;E \approx ${m.E.toExponential(2)}\;\mathrm{N/C}`);
+  rk('eqLiveV', String.raw`\Delta V = Ed = \frac{Q}{\varepsilon_0 A}d \;\Rightarrow\; \Delta V \approx ${m.V.toExponential(2)}\;\mathrm{V}`);
+
+  // scenes (if built)
+  if(built.has('bxField')) built.get('bxField').updateFromModel(m);
+  if(built.has('bxPot')) built.get('bxPot').updateFromModel(m, +ui.sx.value);
+}
+
+['input','change'].forEach(evt=>{
+  ui.sQ.addEventListener(evt, refreshAll);
+  ui.sA.addEventListener(evt, refreshAll);
+  ui.sd.addEventListener(evt, refreshAll);
+  ui.sx.addEventListener(evt, refreshAll);
+});
+
+refreshAll();
+</script>
+</body>
+</html>
