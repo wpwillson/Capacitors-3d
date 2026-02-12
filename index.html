@@ -57,6 +57,8 @@ nav .lk a:hover{color:var(--cyan);border-color:rgba(68,221,238,.18)}
 .ct button{padding:2px 10px;border:1px solid rgba(68,221,238,.18);background:rgba(68,221,238,.05);color:var(--cyan);
   border-radius:5px;font-family:inherit;font-size:.65rem;font-weight:600;cursor:pointer;transition:.2s}
 .ct button:hover{background:rgba(68,221,238,.1)}
+.ct-toggle input[type=checkbox]{accent-color:var(--cyan);cursor:pointer}
+.ct input[type=range]:disabled{opacity:.5;cursor:not-allowed}
 
 .eq{background:rgba(68,221,238,.02);border:1px solid rgba(68,221,238,.08);border-radius:10px;padding:.7rem 1rem;margin:.8rem 0;text-align:center}
 .eq .el{font-family:'Caveat',cursive;color:var(--cyan);font-size:.85rem;font-weight:700;margin-bottom:.2rem}
@@ -169,6 +171,14 @@ nav .lk a:hover{color:var(--cyan);border-color:rgba(68,221,238,.18)}
         <input type="range" id="sd" min="1" max="30" step="1" value="8">
         <span class="v" id="vd">8</span>
       </label>
+      <label class="ct-toggle">Dielectric:
+        <input type="checkbox" id="chDielectric" aria-label="Dielectric on/off">
+        <span class="v" id="vDielectric">OFF</span>
+      </label>
+      <label>κ:
+        <input type="range" id="sKappa" min="1" max="10" step="0.1" value="2" disabled>
+        <span class="v" id="vKappa">2.0</span>
+      </label>
       <button id="btnReset1">Reset view</button>
     </div>
 
@@ -234,7 +244,8 @@ nav .lk a:hover{color:var(--cyan);border-color:rgba(68,221,238,.18)}
     <div class="bx ins">
       <div class="bt">✅ Student takeaway</div>
       Bigger <strong>A</strong> → more room for charge → smaller σ → smaller E → smaller ΔV for the same Q → <strong>larger C</strong>.<br>
-      Bigger <strong>d</strong> → longer “field path” → larger ΔV for the same Q → <strong>smaller C</strong>.
+      Bigger <strong>d</strong> → longer “field path” → larger ΔV for the same Q → <strong>smaller C</strong>.<br>
+      A <strong>dielectric</strong> (κ &gt; 1) weakens the field between the plates for the same Q (<em>E</em> = σ/(κε₀)), so ΔV drops and <strong>C increases</strong>—you can store more charge at the same voltage.
     </div>
   </div>
 
@@ -258,21 +269,24 @@ function inlineKatex(id, tex){
 }
 
 /* =========================
-   Physics model (ideal parallel plates)
+   Physics model (ideal parallel plates; optional dielectric)
    Inputs:
      Q in microC, A in cm^2, d in mm
+     dielectric: boolean; kappa: relative permittivity (≥1)
+   With dielectric: E = σ/(κ ε₀), ΔV = Ed, C = κ ε₀ A/d
 ========================= */
 const EPS0 = 8.854187817e-12;
 
-function model(Q_uC, A_cm2, d_mm){
+function model(Q_uC, A_cm2, d_mm, dielectric, kappa){
   const Q = Q_uC * 1e-6;       // C
   const A = A_cm2 * 1e-4;      // m^2
   const d = d_mm * 1e-3;       // m
   const sigma = Q / A;         // C/m^2
-  const E = sigma / EPS0;      // N/C
+  const k = (dielectric && kappa > 0) ? Math.max(1, kappa) : 1;
+  const E = sigma / (k * EPS0);  // N/C
   const V = E * d;             // V (magnitude)
-  const C = Q / V;             // F
-  return {Q,A,d,sigma,E,V,C};
+  const C = k * EPS0 * A / d;  // F (C = Q/V gives same result)
+  return {Q,A,d,sigma,E,V,C, dielectric: !!dielectric, kappa: k};
 }
 
 /* =========================
@@ -398,6 +412,69 @@ function mkFieldLines(n=18){
   return {group:g, update};
 }
 
+function mkDielectricSlab(){
+  const geom = new THREE.BoxGeometry(1, 1, 1);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x3366aa,
+    transparent: true,
+    opacity: 0.35,
+    roughness: 0.8,
+    metalness: 0,
+    depthWrite: true,
+    side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(geom, mat);
+  const group = new THREE.Group();
+  group.add(mesh);
+  group.visible = false;
+  function update(plateSize, yTop, yBot){
+    const gap = Math.max(0.01, yTop - yBot - 0.05);
+    const yMid = (yTop + yBot) * 0.5;
+    mesh.scale.set(plateSize * 0.98, gap, plateSize * 0.98);
+    mesh.position.set(0, yMid, 0);
+  }
+  return {group, update};
+}
+
+function mkPolarizationDipoles(n=12){
+  const group = new THREE.Group();
+  const dipoles = [];
+  const dipHeight = 0.14;
+  const ballR = 0.022;
+  const geomBall = new THREE.SphereGeometry(ballR, 10, 8);
+  const matPos = new THREE.MeshBasicMaterial({ color: 0x55aaff });
+  const matNeg = new THREE.MeshBasicMaterial({ color: 0xff5555 });
+  const geomCyl = new THREE.CylinderGeometry(0.01, 0.01, dipHeight, 6);
+  const matCyl = new THREE.MeshBasicMaterial({ color: 0x88aacc });
+  for (let i = 0; i < n; i++) {
+    const top = new THREE.Mesh(geomBall, matPos);
+    const bot = new THREE.Mesh(geomBall, matNeg);
+    const cyl = new THREE.Mesh(geomCyl, matCyl);
+    top.position.y = dipHeight / 2;
+    bot.position.y = -dipHeight / 2;
+    const d = new THREE.Group();
+    d.add(bot);
+    d.add(cyl);
+    d.add(top);
+    group.add(d);
+    dipoles.push(d);
+  }
+  group.visible = false;
+  function update(plateSize, yTop, yBot){
+    const yMid = (yTop + yBot) * 0.5;
+    const s = plateSize * 0.35;
+    const k = Math.ceil(Math.sqrt(dipoles.length));
+    dipoles.forEach((d, idx) => {
+      const ix = idx % k;
+      const iz = Math.floor(idx / k);
+      const x = -s + (2 * s) * (ix / (k - 1 || 1));
+      const z = -s + (2 * s) * (iz / (k - 1 || 1));
+      d.position.set(x, yMid, z);
+    });
+  }
+  return {group, update};
+}
+
 /* =========================
    UI wiring
 ========================= */
@@ -406,11 +483,15 @@ const ui = {
   sA: document.getElementById('sA'),
   sd: document.getElementById('sd'),
   sx: document.getElementById('sx'),
+  chDielectric: document.getElementById('chDielectric'),
+  sKappa: document.getElementById('sKappa'),
 
   vQ: document.getElementById('vQ'),
   vA: document.getElementById('vA'),
   vd: document.getElementById('vd'),
   vx: document.getElementById('vx'),
+  vDielectric: document.getElementById('vDielectric'),
+  vKappa: document.getElementById('vKappa'),
 
   kSigma: document.getElementById('kSigma'),
   kE: document.getElementById('kE'),
@@ -439,7 +520,7 @@ rk('eqSigma', String.raw`\sigma = \frac{Q}{A}`);
 rk('eqE', String.raw`E = \frac{\sigma}{\varepsilon_0}`);
 rk('eqV', String.raw`\Delta V = \int \vec{E}\cdot d\vec{\ell} \;=\; Ed`);
 rk('eqC', String.raw`C = \frac{Q}{\Delta V} = \varepsilon_0\frac{A}{d}`);
-rk('eqFinal', String.raw`\boxed{C=\varepsilon_0\frac{A}{d}}\quad(\text{ideal parallel plates})`);
+// eqFinal set in refreshAll (vacuum vs dielectric)
 
 /* =========================
    Scenes (lazy-init on scroll)
@@ -459,6 +540,11 @@ function initFieldScene(){
 
   const lines=mkFieldLines(25);
   group.add(lines.group);
+
+  const dielectricSlab = mkDielectricSlab();
+  const dipoles = mkPolarizationDipoles(10);
+  group.add(dielectricSlab.group);
+  group.add(dipoles.group);
 
   // charges sprinkled on plates
   const chTop=new THREE.Group();
@@ -496,6 +582,13 @@ function initFieldScene(){
 
     lines.update(plateSize, plateTop.position.y-0.06, plateBot.position.y+0.06);
 
+    const yTop = plateTop.position.y - 0.06;
+    const yBot = plateBot.position.y + 0.06;
+    dielectricSlab.update(plateSize, yTop, yBot);
+    dipoles.update(plateSize, yTop, yBot);
+    dielectricSlab.group.visible = !!m.dielectric;
+    dipoles.group.visible = !!m.dielectric;
+
     // color intensity hints (stronger charge -> brighter glow)
     const strength = Math.min(1.0, Math.max(0.15, m.Q / (6e-6)));
     lines.group.children.forEach(ln=>{ ln.material.opacity = 0.25 + 0.5*strength; });
@@ -519,6 +612,11 @@ function initPotentialScene(){
 
   const lines=mkFieldLines(18);
   group.add(lines.group);
+
+  const dielectricSlab = mkDielectricSlab();
+  const dipoles = mkPolarizationDipoles(10);
+  group.add(dielectricSlab.group);
+  group.add(dipoles.group);
 
   // probe and path
   const probe=new THREE.Mesh(
@@ -548,6 +646,13 @@ function initPotentialScene(){
     plateBot.position.y = -gapVis/2;
 
     lines.update(plateSize, plateTop.position.y-0.06, plateBot.position.y+0.06);
+
+    const yTop = plateTop.position.y - 0.06;
+    const yBot = plateBot.position.y + 0.06;
+    dielectricSlab.update(plateSize, yTop, yBot);
+    dipoles.update(plateSize, yTop, yBot);
+    dielectricSlab.group.visible = !!m.dielectric;
+    dipoles.group.visible = !!m.dielectric;
 
     // probe position: x01=0 near bottom plate, x01=1 near top plate
     const y = plateBot.position.y + (gapVis)*(x01);
@@ -598,7 +703,15 @@ function refreshAll(){
   ui.vd.textContent = (+ui.sd.value).toFixed(0);
   ui.vx.textContent = (+ui.sx.value).toFixed(2);
 
-  const m = model(+ui.sQ.value, +ui.sA.value, +ui.sd.value);
+  const dielectricOn = ui.chDielectric && ui.chDielectric.checked;
+  if (ui.sKappa) {
+    ui.sKappa.disabled = !dielectricOn;
+    ui.vKappa.textContent = (+ui.sKappa.value).toFixed(1);
+  }
+  if (ui.vDielectric) ui.vDielectric.textContent = dielectricOn ? 'ON' : 'OFF';
+
+  const kappa = (ui.sKappa && !ui.sKappa.disabled) ? Math.max(1, +ui.sKappa.value) : 1;
+  const m = model(+ui.sQ.value, +ui.sA.value, +ui.sd.value, dielectricOn, kappa);
 
   // KPIs
   ui.kSigma.textContent = fmtSci(m.sigma);
@@ -609,9 +722,16 @@ function refreshAll(){
   ui.kQ2.textContent    = (+ui.sQ.value).toFixed(2);
   ui.kV2.textContent    = fmtSci(m.V);
 
-  // live equations
-  rk('eqLiveE', String.raw`E=\frac{\sigma}{\varepsilon_0}=\frac{Q}{\varepsilon_0 A}\;\Rightarrow\;E \approx ${m.E.toExponential(2)}\;\mathrm{N/C}`);
-  rk('eqLiveV', String.raw`\Delta V = Ed = \frac{Q}{\varepsilon_0 A}d \;\Rightarrow\; \Delta V \approx ${m.V.toExponential(2)}\;\mathrm{V}`);
+  // live equations (include κ when dielectric is on)
+  if (m.dielectric) {
+    rk('eqLiveE', String.raw`E=\frac{\sigma}{\kappa\varepsilon_0}\;\Rightarrow\;E \approx ${m.E.toExponential(2)}\;\mathrm{N/C}`);
+    rk('eqLiveV', String.raw`\Delta V = Ed \;\Rightarrow\; \Delta V \approx ${m.V.toExponential(2)}\;\mathrm{V}`);
+    rk('eqFinal', String.raw`\boxed{C=\kappa\varepsilon_0\frac{A}{d}}\quad(\text{with dielectric})`);
+  } else {
+    rk('eqLiveE', String.raw`E=\frac{\sigma}{\varepsilon_0}=\frac{Q}{\varepsilon_0 A}\;\Rightarrow\;E \approx ${m.E.toExponential(2)}\;\mathrm{N/C}`);
+    rk('eqLiveV', String.raw`\Delta V = Ed = \frac{Q}{\varepsilon_0 A}d \;\Rightarrow\; \Delta V \approx ${m.V.toExponential(2)}\;\mathrm{V}`);
+    rk('eqFinal', String.raw`\boxed{C=\varepsilon_0\frac{A}{d}}\quad(\text{ideal parallel plates})`);
+  }
 
   // scenes (if built)
   if(built.has('bxField')) built.get('bxField').updateFromModel(m);
@@ -623,6 +743,8 @@ function refreshAll(){
   ui.sA.addEventListener(evt, refreshAll);
   ui.sd.addEventListener(evt, refreshAll);
   ui.sx.addEventListener(evt, refreshAll);
+  if (ui.chDielectric) ui.chDielectric.addEventListener(evt, refreshAll);
+  if (ui.sKappa) ui.sKappa.addEventListener(evt, refreshAll);
 });
 
 refreshAll();
